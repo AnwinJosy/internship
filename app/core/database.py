@@ -1,0 +1,19 @@
+from motor.motor_asyncio import AsyncIOMotorClient
+from app.core.config import settings
+
+_client = None
+
+def get_client():
+    global _client
+    if _client is None:
+        _client = AsyncIOMotorClient(settings.mongodb_uri)
+    return _client
+
+def get_db():
+    return get_client()[settings.database_name]
+
+async def close_db():
+    global _client
+    if _client:
+        _client.close()
+        _client = None

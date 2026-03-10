@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AdaptIQ — Diagnostic Engine</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a3a;
+    --accent: #7c6bff;
+    --accent2: #ff6b9d;
+    --accent3: #6bffd4;
+    --text: #f0f0f8;
+    --text2: #8888aa;
+    --correct: #4ade80;
+    --wrong: #f87171;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,107,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,107,255,0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Glow blobs */
+  .blob {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.18;
+  }
+  .blob1 { width: 500px; height: 500px; background: var(--accent); top: -150px; right: -100px; }
+  .blob2 { width: 400px; height: 400px; background: var(--accent2); bottom: -100px; left: -100px; }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 56px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.6rem;
+    letter-spacing: -0.03em;
+  }
+  .logo span { color: var(--accent); }
+
+  .status-pill {
+    font-size: 0.7rem;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--text2);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .status-pill.live { border-color: var(--accent3); color: var(--accent3); }
+
+  /* Screens */
+  .screen { display: none; animation: fadeUp 0.4s ease forwards; }
+  .screen.active { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Start screen */
+  .hero-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.2rem, 6vw, 3.8rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+    margin-bottom: 20px;
+  }
+  .hero-title .highlight {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-sub {
+    color: var(--text2);
+    font-size: 0.95rem;
+    line-height: 1.7;
+    max-width: 520px;
+    margin-bottom: 40px;
+  }
+
+  .info-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 40px;
+  }
+  .info-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .info-card .num {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: var(--accent);
+    display: block;
+    margin-bottom: 4px;
+  }
+  .info-card .label { font-size: 0.72rem; color: var(--text2); letter-spacing: 0.05em; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 28px;
+    border-radius: 10px;
+    border: none;
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.88rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    transition: all 0.2s;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+  }
+  .btn-primary:hover { background: #9585ff; transform: translateY(-1px); box-shadow: 0 8px 30px rgba(124,107,255,0.35); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text2);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Quiz screen */
+  .quiz-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 32px;
+  }
+
+  .progress-track {
+    flex: 1;
+    height: 4px;
+    background: var(--surface2);
+    border-radius: 99px;
+    margin: 0 20px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 99px;
+    transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  .q-counter {
+    font-size: 0.75rem;
+    color: var(--text2);
+    white-space: nowrap;
+  }
+
+  /* Ability meter */
+  .ability-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 28px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .ability-label { font-size: 0.7rem; color: var(--text2); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+  .ability-track {
+    flex: 1;
+    height: 6px;
+    background: var(--surface2);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .ability-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--wrong), #facc15, var(--correct));
+    border-radius: 99px;
+    transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+  }
+  .ability-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--accent3);
+    min-width: 52px;
+    text-align: right;
+  }
+
+  /* Question card */
+  .question-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    margin-bottom: 24px;
+  }
+
+  .q-meta {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .tag {
+    font-size: 0.68rem;
+    padding: 3px 10px;
+    border-radius: 999px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .tag-topic { background: rgba(124,107,255,0.15); color: var(--accent); border: 1px solid rgba(124,107,255,0.3); }
+  .tag-diff  { background: rgba(107,255,212,0.1);  color: var(--accent3); border: 1px solid rgba(107,255,212,0.25); }
+
+  .question-text {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 600;
+    line-height: 1.55;
+    color: var(--text);
+    margin-bottom: 28px;
+  }
+
+  /* Options */
+  .options { display: flex; flex-direction: column; gap: 12px; }
+
+  .option {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    cursor: pointer;
+    transition: all 0.18s;
+    text-align: left;
+    width: 100%;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.88rem;
+  }
+  .option:hover:not(:disabled) { border-color: var(--accent); background: rgba(124,107,255,0.08); }
+  .option:disabled { cursor: default; }
+
+  .option-key {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.8rem;
+    flex-shrink: 0;
+    transition: all 0.18s;
+  }
+
+  .option.selected { border-color: var(--accent); background: rgba(124,107,255,0.12); }
+  .option.selected .option-key { background: var(--accent); color: white; }
+
+  .option.correct { border-color: var(--correct); background: rgba(74,222,128,0.08); }
+  .option.correct .option-key { background: var(--correct); color: #0a0a0f; }
+
+  .option.wrong { border-color: var(--wrong); background: rgba(248,113,113,0.08); }
+  .option.wrong .option-key { background: var(--wrong); color: #0a0a0f; }
+
+  /* Feedback */
+  .feedback {
+    padding: 14px 18px;
+    border-radius: 10px;
+    font-size: 0.85rem;
+    margin-bottom: 20px;
+    display: none;
+    animation: fadeUp 0.3s ease;
+  }
+  .feedback.correct { background: rgba(74,222,128,0.1); border: 1px solid rgba(74,222,128,0.3); color: var(--correct); }
+  .feedback.wrong   { background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); color: var(--wrong); }
+  .feedback.show { display: block; }
+
+  .submit-row { display: flex; justify-content: flex-end; }
+
+  /* Loading spinner */
+  .loader {
+    display: inline-block;
+    width: 18px; height: 18px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Results screen */
+  .results-hero {
+    text-align: center;
+    padding: 40px 0 32px;
+  }
+  .score-ring {
+    width: 130px; height: 130px;
+    margin: 0 auto 24px;
+    position: relative;
+  }
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-ring .ring-bg { fill: none; stroke: var(--surface2); stroke-width: 8; }
+  .score-ring .ring-fill { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1.2s cubic-bezier(0.4,0,0.2,1); }
+  .score-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .score-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.6rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .score-sub { font-size: 0.62rem; color: var(--text2); letter-spacing: 0.08em; text-transform: uppercase; margin-top: 3px; }
+
+  .results-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.6rem;
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+  .results-sub { color: var(--text2); font-size: 0.85rem; }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin: 32px 0;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    text-align: center;
+  }
+  .stat-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 800;
+    display: block;
+    margin-bottom: 4px;
+  }
+  .stat-lbl { font-size: 0.68rem; color: var(--text2); letter-spacing: 0.06em; text-transform: uppercase; }
+
+  /* Study plan */
+  .study-plan {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-top: 8px;
+  }
+  .study-plan h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    margin-bottom: 16px;
+    color: var(--accent3);
+    letter-spacing: 0.02em;
+  }
+  .study-plan-content {
+    font-size: 0.85rem;
+    line-height: 1.75;
+    color: var(--text2);
+    white-space: pre-wrap;
+  }
+  .study-plan-content strong, .study-plan-content b { color: var(--text); }
+
+  .restart-row { display: flex; justify-content: center; margin-top: 36px; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 20px;
+    font-size: 0.82rem;
+    color: var(--text2);
+    transition: transform 0.3s ease;
+    z-index: 100;
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Response history */
+  .history {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+  }
+  .hist-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: background 0.3s;
+  }
+  .hist-dot.c { background: var(--correct); }
+  .hist-dot.w { background: var(--wrong); }
+
+  @media (max-width: 540px) {
+    .info-cards, .stats-grid { grid-template-columns: 1fr 1fr; }
+    .hero-title { font-size: 2rem; }
+    header { flex-direction: column; gap: 12px; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<div class="blob blob1"></div>
+<div class="blob blob2"></div>
+
+<div class="container">
+  <header>
+    <div class="logo">Adapt<span>IQ</span></div>
+    <div class="status-pill" id="statusPill">READY</div>
+  </header>
+
+  <!-- START SCREEN -->
+  <div class="screen active" id="screenStart">
+    <h1 class="hero-title">
+      Know exactly<br/>where you <span class="highlight">stand.</span>
+    </h1>
+    <p class="hero-sub">
+      An AI-powered adaptive diagnostic that calibrates to your ability in real time using Item Response Theory — no two tests are the same.
+    </p>
+    <div class="info-cards">
+      <div class="info-card"><span class="num">10</span><span class="label">Questions</span></div>
+      <div class="info-card"><span class="num">5</span><span class="label">Topics</span></div>
+      <div class="info-card"><span class="num">IRT</span><span class="label">Algorithm</span></div>
+    </div>
+    <button class="btn btn-primary" id="btnStart" onclick="startSession()">
+      Begin Test →
+    </button>
+  </div>
+
+  <!-- QUIZ SCREEN -->
+  <div class="screen" id="screenQuiz">
+    <div class="quiz-header">
+      <span class="q-counter" id="qCounter">0 / 10</span>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill" style="width:0%"></div>
+      </div>
+      <span class="q-counter" id="qDiff">diff —</span>
+    </div>
+
+    <div class="history" id="historyDots"></div>
+
+    <div class="ability-bar">
+      <span class="ability-label">Ability</span>
+      <div class="ability-track">
+        <div class="ability-fill" id="abilityFill" style="width:50%"></div>
+      </div>
+      <span class="ability-val" id="abilityVal">θ 0.00</span>
+    </div>
+
+    <div class="question-card" id="questionCard">
+      <div class="q-meta">
+        <span class="tag tag-topic" id="qTopic">—</span>
+        <span class="tag tag-diff" id="qDiffTag">—</span>
+      </div>
+      <div class="question-text" id="qText">Loading question…</div>
+      <div class="options" id="optionsContainer"></div>
+    </div>
+
+    <div class="feedback" id="feedbackBox"></div>
+
+    <div class="submit-row">
+      <button class="btn btn-primary" id="btnSubmit" onclick="submitAnswer()" disabled>
+        Submit Answer
+      </button>
+    </div>
+  </div>
+
+  <!-- RESULTS SCREEN -->
+  <div class="screen" id="screenResults">
+    <div class="results-hero">
+      <div class="score-ring">
+        <svg width="130" height="130" viewBox="0 0 130 130">
+          <circle class="ring-bg" cx="65" cy="65" r="56"/>
+          <circle class="ring-fill" id="ringFill" cx="65" cy="65" r="56"
+            stroke="url(#ringGrad)"
+            stroke-dasharray="351.9"
+            stroke-dashoffset="351.9"/>
+          <defs>
+            <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#7c6bff"/>
+              <stop offset="100%" stop-color="#ff6b9d"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="score-center">
+          <span class="score-num" id="scoreNum">—</span>
+          <span class="score-sub">theta</span>
+        </div>
+      </div>
+      <div class="results-title" id="resultsTitle">Test Complete</div>
+      <div class="results-sub" id="resultsSub">Here's how you performed</div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-val" id="statCorrect" style="color:var(--correct)">—</span>
+        <span class="stat-lbl">Correct</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-val" id="statAccuracy" style="color:var(--accent)">—</span>
+        <span class="stat-lbl">Accuracy</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-val" id="statLevel" style="color:var(--accent2)">—</span>
+        <span class="stat-lbl">Level</span>
+      </div>
+    </div>
+
+    <div class="study-plan">
+      <h3>✦ AI Study Plan</h3>
+      <div class="study-plan-content" id="studyPlanContent">
+        <span class="loader"></span> Generating your personalised plan…
+      </div>
+    </div>
+
+    <div class="restart-row">
+      <button class="btn btn-ghost" onclick="restart()">← Start New Test</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const API = 'http://127.0.0.1:8000';
+  let sessionId = null;
+  let currentQuestion = null;
+  let selectedAnswer = null;
+  let answered = false;
+  let responseHistory = [];
+  let waitingForNext = false;
+
+  function showToast(msg, duration = 3000) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), duration);
+  }
+
+  function setScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function setStatus(text, live = false) {
+    const p = document.getElementById('statusPill');
+    p.textContent = text;
+    p.className = 'status-pill' + (live ? ' live' : '');
+  }
+
+  async function startSession() {
+    const btn = document.getElementById('btnStart');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="loader"></span> Starting…';
+    try {
+      const res = await fetch(`${API}/session/start`);
+      if (!res.ok) throw new Error('Server error');
+      const data = await res.json();
+      sessionId = data.session_id;
+      responseHistory = [];
+      waitingForNext = false;
+      setStatus('LIVE', true);
+      setScreen('screenQuiz');
+      await loadNextQuestion();
+    } catch (e) {
+      showToast('⚠ Could not connect to server. Is it running?');
+      btn.disabled = false;
+      btn.textContent = 'Begin Test →';
+    }
+  }
+
+  async function loadNextQuestion() {
+    answered = false;
+    selectedAnswer = null;
+    waitingForNext = false;
+
+    const btn = document.getElementById('btnSubmit');
+    btn.disabled = true;
+    btn.textContent = 'Submit Answer';
+
+    document.getElementById('feedbackBox').className = 'feedback';
+    document.getElementById('qText').textContent = 'Loading…';
+    document.getElementById('optionsContainer').innerHTML = '';
+
+    try {
+      const res = await fetch(`${API}/session/${sessionId}/next`);
+      if (!res.ok) throw new Error('No question');
+      const data = await res.json();
+      currentQuestion = data.question;
+
+      document.getElementById('qCounter').textContent = `${data.questions_answered} / 10`;
+      document.getElementById('progressFill').style.width = `${data.questions_answered * 10}%`;
+      document.getElementById('qDiff').textContent = `diff ${data.question.difficulty.toFixed(2)}`;
+
+      const theta = data.ability_score;
+      const pct = ((theta + 3) / 6) * 100;
+      document.getElementById('abilityFill').style.width = `${Math.max(2, pct)}%`;
+      document.getElementById('abilityVal').textContent = `θ ${theta >= 0 ? '+' : ''}${theta.toFixed(2)}`;
+
+      document.getElementById('qTopic').textContent = data.question.topic;
+      document.getElementById('qDiffTag').textContent = `difficulty ${data.question.difficulty.toFixed(2)}`;
+      document.getElementById('qText').textContent = data.question.text;
+
+      const opts = document.getElementById('optionsContainer');
+      opts.innerHTML = '';
+      for (const [key, val] of Object.entries(data.question.options)) {
+        const optBtn = document.createElement('button');
+        optBtn.className = 'option';
+        optBtn.innerHTML = `<span class="option-key">${key}</span><span>${val}</span>`;
+        optBtn.dataset.key = key;
+        optBtn.addEventListener('click', () => selectOption(key, optBtn));
+        opts.appendChild(optBtn);
+      }
+
+      updateHistoryDots();
+
+    } catch (e) {
+      showToast('Error loading question.');
+    }
+  }
+
+  function selectOption(key, el) {
+    if (answered) return;
+    selectedAnswer = key;
+    document.querySelectorAll('.option').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+    document.getElementById('btnSubmit').disabled = false;
+  }
+
+  async function handleButtonClick() {
+    if (waitingForNext) {
+      await loadNextQuestion();
+    } else {
+      await submitAnswer();
+    }
+  }
+
+  async function submitAnswer() {
+    if (!selectedAnswer || answered) return;
+    answered = true;
+
+    const btn = document.getElementById('btnSubmit');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="loader"></span>';
+
+    try {
+      const res = await fetch(`${API}/session/${sessionId}/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session_id: sessionId,
+          question_id: currentQuestion.question_id,
+          answer: selectedAnswer,
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Submit error');
+      }
+
+      const data = await res.json();
+
+      // Color options
+      document.querySelectorAll('.option').forEach((el) => {
+        const key = el.dataset.key;
+        el.disabled = true;
+        if (key === data.correct_answer) el.classList.add('correct');
+        else if (key === selectedAnswer && !data.is_correct) el.classList.add('wrong');
+        el.classList.remove('selected');
+      });
+
+      // Feedback
+      const fb = document.getElementById('feedbackBox');
+      fb.className = `feedback ${data.is_correct ? 'correct' : 'wrong'} show`;
+      fb.textContent = data.is_correct
+        ? '✓ Correct!'
+        : `✗ Incorrect — the answer was ${data.correct_answer}`;
+
+      responseHistory.push(data.is_correct ? 'c' : 'w');
+      updateHistoryDots();
+
+      const theta = data.ability_score;
+      const pct = ((theta + 3) / 6) * 100;
+      document.getElementById('abilityFill').style.width = `${Math.max(2, pct)}%`;
+      document.getElementById('abilityVal').textContent = `θ ${theta >= 0 ? '+' : ''}${theta.toFixed(2)}`;
+      document.getElementById('qCounter').textContent = `${data.questions_answered} / 10`;
+      document.getElementById('progressFill').style.width = `${data.questions_answered * 10}%`;
+
+      btn.disabled = false;
+
+      if (data.is_complete) {
+        btn.textContent = 'View Results →';
+        waitingForNext = false;
+        btn.onclick = () => showResults();
+      } else {
+        btn.textContent = 'Next Question →';
+        waitingForNext = true;
+      }
+
+    } catch (e) {
+      showToast(`Error: ${e.message}`);
+      btn.disabled = false;
+      btn.textContent = 'Submit Answer';
+      answered = false;
+    }
+  }
+
+  function updateHistoryDots() {
+    const container = document.getElementById('historyDots');
+    container.innerHTML = '';
+    for (let i = 0; i < 10; i++) {
+      const d = document.createElement('div');
+      d.className = 'hist-dot' + (responseHistory[i] ? ` ${responseHistory[i]}` : '');
+      container.appendChild(d);
+    }
+  }
+
+  async function showResults() {
+    setScreen('screenResults');
+    setStatus('DONE');
+
+    try {
+      const res = await fetch(`${API}/session/${sessionId}/result`);
+      const data = await res.json();
+
+      const correct = data.responses.filter(r => r.is_correct).length;
+      const accuracy = Math.round((correct / data.questions_answered) * 100);
+      const theta = data.ability_score;
+
+      const circumference = 351.9;
+      const pct = Math.max(0, Math.min(1, (theta + 3) / 6));
+      const offset = circumference * (1 - pct);
+      document.getElementById('ringFill').style.strokeDashoffset = offset;
+      document.getElementById('scoreNum').textContent = `${theta >= 0 ? '+' : ''}${theta.toFixed(2)}`;
+
+      let level = 'Beginner', color = 'var(--wrong)';
+      if (theta > 1.5)       { level = 'Advanced';     color = 'var(--correct)'; }
+      else if (theta > 0)    { level = 'Intermediate'; color = 'var(--accent)'; }
+      else if (theta > -1.5) { level = 'Developing';   color = 'var(--accent2)'; }
+
+      document.getElementById('resultsTitle').textContent = `You're at ${level} Level`;
+      document.getElementById('resultsSub').textContent =
+        `Theta score: ${theta >= 0 ? '+' : ''}${theta.toFixed(3)} · ${correct}/10 correct`;
+
+      document.getElementById('statCorrect').textContent = `${correct}/10`;
+      document.getElementById('statAccuracy').textContent = `${accuracy}%`;
+      document.getElementById('statLevel').textContent = level;
+      document.getElementById('statLevel').style.color = color;
+
+      const planEl = document.getElementById('studyPlanContent');
+      if (data.study_plan) {
+        planEl.innerHTML = data.study_plan
+          .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+          .replace(/^### (.*)/gm, '<strong style="color:var(--text);font-size:0.9rem">$1</strong>')
+          .replace(/^## (.*)/gm, '<strong style="color:var(--text);font-size:0.95rem">$1</strong>')
+          .replace(/^# (.*)/gm, '<strong style="color:var(--text)">$1</strong>')
+          .replace(/\n/g, '<br/>');
+      } else {
+        planEl.textContent = 'Study plan not available.';
+      }
+
+    } catch (e) {
+      document.getElementById('studyPlanContent').textContent = 'Could not load results.';
+    }
+  }
+
+  function restart() {
+    sessionId = null;
+    currentQuestion = null;
+    selectedAnswer = null;
+    answered = false;
+    responseHistory = [];
+    waitingForNext = false;
+
+    document.getElementById('progressFill').style.width = '0%';
+    document.getElementById('abilityFill').style.width = '50%';
+    document.getElementById('abilityVal').textContent = 'θ 0.00';
+    document.getElementById('qCounter').textContent = '0 / 10';
+    document.getElementById('btnSubmit').onclick = handleButtonClick;
+    document.getElementById('btnStart').disabled = false;
+    document.getElementById('btnStart').textContent = 'Begin Test →';
+
+    setStatus('READY');
+    setScreen('screenStart');
+  }
+
+  // Single persistent click handler on the submit button
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('btnSubmit').addEventListener('click', handleButtonClick);
+    document.getElementById('btnStart').addEventListener('click', startSession);
+  });
+</script>
+</body>
+</html>
